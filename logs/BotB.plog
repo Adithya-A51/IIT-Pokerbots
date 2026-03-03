@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/home/adithya/Documents/IIT Pokerbots/./bot3.py", line 156, in <module>
+    run_bot(Player(), parse_args())
+  File "/home/adithya/Documents/IIT Pokerbots/pkbot/runner.py", line 142, in run_bot
+    runner.run()
+  File "/home/adithya/Documents/IIT Pokerbots/pkbot/runner.py", line 118, in run
+    action = self.pokerbot.get_move(game_info, PokerState(state, active))
+  File "/home/adithya/Documents/IIT Pokerbots/./bot3.py", line 81, in get_move
+    opp_score = self.evaluator(board_treys, opp_hands)
+TypeError: 'Evaluator' object is not callable
