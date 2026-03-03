@@ -19,7 +19,13 @@ class Player(BaseBot):
         rank1, rank2 = self.rank_values[card1[0]], self.rank_values[card2[0]]
         suit1, suit2 = card1[1], card2[1]
         score = max(rank1, rank2)
-        if rank1 == rank2: score += 10
+        if rank1 == rank2: 
+            if rank1 > 8:
+                score += 10
+            elif rank1 >= 6:
+                score += 7
+            else:
+                score += 4
         if suit1 == suit2: score += 2
         if abs(rank1 - rank2) <= 2: score += 1
         return score

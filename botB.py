@@ -2,256 +2,146 @@ from pkbot.actions import ActionFold, ActionCall, ActionCheck, ActionRaise, Acti
 from pkbot.states import GameInfo, PokerState
 from pkbot.base import BaseBot
 from pkbot.runner import parse_args, run_bot
-
-from treys import Card, Evaluator, Deck
-import itertools
 import random
-
+from treys import Card, Evaluator
 
 class Player(BaseBot):
-
-    LEARNING_ROUNDS = 50
-
-    def __init__(self):
+    def __init__(self) -> None:
         self.evaluator = Evaluator()
-        self.round_count = 0
 
-        # Bayesian model: P(strong | river raise)
-        self.river_model = {
-            "strong": 1,
-            "weak": 1
-        }
+    def on_hand_start(self, game_info: GameInfo, current_state: PokerState) -> None:
+        pass
 
-        self.opp_auction_bids = []
+    def on_hand_end(self, game_info: GameInfo, current_state: PokerState) -> None:
+        pass
 
-    # -------------------------
-    # Round counter
-    # -------------------------
-    def on_hand_start(self, game_info, state):
-        self.round_count += 1
+    def _get_rank(self, card_str: str) -> int:
+        '''Converts a card string (e.g., 'Ah') to a numerical rank.'''
+        rank_char = card_str[0]
+        if rank_char.isdigit(): return int(rank_char)
+        return {'T': 10, 'J': 11, 'Q': 12, 'K': 13, 'A': 14}[rank_char]
 
-    # -------------------------
-    # Update Bayesian only when river raise shown
-    # -------------------------
-    def on_hand_end(self, game_info, state):
+    def _evaluate_preflop_probabilistic(self, my_cards: list[str]) -> float:
+        '''Returns a probabilistic power score for pre-flop hole cards.'''
+        rank1 = self._get_rank(my_cards[0])
+        rank2 = self._get_rank(my_cards[1])
+        suit1 = my_cards[0][1]
+        suit2 = my_cards[1][1]
 
-        if not hasattr(state, "showdown") or not state.showdown:
-            return
+        score = rank1 + rank2
 
-        if state.street != "river":
-            return
+        # Pocket pairs have the highest win equity pre-flop in Head-Up
+        if rank1 == rank2:
+            if rank1 >= 10: score += 14
+            elif rank1 >= 7: score += 8
+            else: score += 3
+        else:
+            # Suited cards increase flush probability (~2.5% equity bump)
+            if suit1 == suit2: score += 4
+            # Connected cards increase straight probability
+            gap = abs(rank1 - rank2)
+            if gap == 1: score += 2
+            elif gap == 2: score += 1
+            elif gap >= 3: score -= (gap - 2)
 
-        board = getattr(state, "board", [])
-        board_t = [Card.new(c) for c in board]
+        # Normalize to an equity approximation (Max score ~42 for AA)
+        # This turns the score into a rough percentile for decision making
+        return score / 42.0
 
-        for player, cards in state.showdown.items():
-            if player == state.my_name:
-                continue
+    def get_move(self, game_info: GameInfo, current_state: PokerState):
+        my_cards = current_state.my_hand
+        board = current_state.board
+        street = current_state.street
+        pot = current_state.pot
+        is_bb = current_state.is_bb
 
-            opp_hand = [Card.new(c) for c in cards]
+        # --- PRE-FLOP LOGIC ---
+        if street == 'pre-flop':
+            equity = self._evaluate_preflop_probabilistic(my_cards)
 
-            rank_class = self.evaluator.get_rank_class(
-                self.evaluator.evaluate(board_t, opp_hand)
-            )
+            # Big Blind acts first post-flop, but Small Blind acts first pre-flop.
 
-            if rank_class <= 7:
-                self.river_model["strong"] += 1
+            # Premium hands (> 70% equity): Raise aggressively to build the pot
+            if equity > 0.70:
+                if current_state.can_act(ActionRaise):
+                    min_r, max_r = current_state.raise_bounds
+                    # Raise to roughly 3x the Big Blind (or the current pot size)
+                    target = pot + 100
+                    return ActionRaise(min(max(min_r + 200, target), max_r))
+                if current_state.can_act(ActionCall): return ActionCall()
+
+            # Playable hands (> 40% equity): Call reasonable bets
+            elif equity > 0.40:
+                if current_state.cost_to_call <= 80:
+                    if current_state.can_act(ActionCall): return ActionCall()
+                if current_state.can_act(ActionCheck): return ActionCheck()
+            
+            elif equity > 0.30:
+                if current_state.cost_to_call <= 40:
+                    if current_state.can_act(ActionCall): return ActionCall()
+                if current_state.can_act(ActionCheck): return ActionCheck()
+            
+
+            # Trash hands: Fold unless free
+            if current_state.can_act(ActionCheck): return ActionCheck()
+            return ActionFold()
+
+        # --- SNEAK PEEK AUCTION ---
+        if street == 'auction':
+            treys_hand = [Card.new(c) for c in my_cards]
+            treys_board = [Card.new(c) for c in board]
+            rank_val = self.evaluator.evaluate(treys_board, treys_hand)
+            rank_class = self.evaluator.get_rank_class(rank_val)
+
+            # If we have a very strong hand (Class 4 or lower: Flush+), we want them to bet into us.
+            if rank_class <= 4:
+                bid = min(2, current_state.my_chips)
+            # If we missed entirely, don't spend chips.
+            elif rank_class >= 8:
+                bid = 0
+            # If we have a marginal hand (Class 5-7: Pair/Two Pair), information helps us decide whether to fold or raise.
             else:
-                self.river_model["weak"] += 1
-
-    # -------------------------
-    # Safe raise
-    # -------------------------
-    def safe_raise(self, state, strength=0.7):
-
-        if not state.can_act(ActionRaise):
-            return ActionCall() if state.can_act(ActionCall) else ActionCheck()
-
-        min_r, max_r = state.raise_bounds
-        amt = min_r + int((max_r - min_r) * strength)
-        amt = max(min_r, min(amt, max_r))
-        return ActionRaise(amt)
-
-    # -------------------------
-    # Exact river equity
-    # -------------------------
-    def river_equity(self, my_cards, board):
-
-        known = my_cards + board
-        known_t = [Card.new(c) for c in known]
-
-        deck = Deck()
-        for c in known_t:
-            deck.cards.remove(c)
-
-        my_hand = [Card.new(c) for c in my_cards]
-        board_t = [Card.new(c) for c in board]
-
-        wins = ties = total = 0
-
-        for opp in itertools.combinations(deck.cards, 2):
-            total += 1
-            opp_hand = list(opp)
-
-            my_score = self.evaluator.evaluate(board_t, my_hand)
-            opp_score = self.evaluator.evaluate(board_t, opp_hand)
-
-            if my_score < opp_score:
-                wins += 1
-            elif my_score == opp_score:
-                ties += 1
-
-        return (wins + 0.5 * ties) / total
-
-    # -------------------------
-    # Standard Monte Carlo
-    # -------------------------
-    def monte_carlo_equity(self, my_cards, board, sims=180):
-
-        known = my_cards + board
-        known_t = [Card.new(c) for c in known]
-
-        wins = ties = 0
-
-        for _ in range(sims):
-
-            deck = Deck()
-            for c in known_t:
-                deck.cards.remove(c)
-
-            deck.shuffle()
-
-            opp = deck.draw(2)
-
-            sim_board = [Card.new(c) for c in board]
-            remaining = 5 - len(sim_board)
-            if remaining > 0:
-                sim_board += deck.draw(remaining)
-
-            my_hand = [Card.new(c) for c in my_cards]
-
-            my_score = self.evaluator.evaluate(sim_board, my_hand)
-            opp_score = self.evaluator.evaluate(sim_board, opp)
-
-            if my_score < opp_score:
-                wins += 1
-            elif my_score == opp_score:
-                ties += 1
-
-        return (wins + 0.5 * ties) / sims
-
-    # -------------------------
-    # Weighted river equity without rejection bias
-    # -------------------------
-    def bayesian_river_equity(self, my_cards, board):
-
-        strong = self.river_model["strong"]
-        weak = self.river_model["weak"]
-        total_weight = strong + weak
-
-        P_strong = strong / total_weight
-
-        known = my_cards + board
-        known_t = [Card.new(c) for c in known]
-
-        deck = Deck()
-        for c in known_t:
-            deck.cards.remove(c)
-
-        my_hand = [Card.new(c) for c in my_cards]
-        board_t = [Card.new(c) for c in board]
-
-        weighted_wins = weighted_total = 0
-
-        for opp in itertools.combinations(deck.cards, 2):
-
-            opp_hand = list(opp)
-            rank_class = self.evaluator.get_rank_class(
-                self.evaluator.evaluate(board_t, opp_hand)
-            )
-
-            if rank_class <= 7:
-                weight = P_strong
-            else:
-                weight = 1 - P_strong
-
-            my_score = self.evaluator.evaluate(board_t, my_hand)
-            opp_score = self.evaluator.evaluate(board_t, opp_hand)
-
-            if my_score < opp_score:
-                weighted_wins += weight
-            elif my_score == opp_score:
-                weighted_wins += 0.5 * weight
-
-            weighted_total += weight
-
-        return weighted_wins / weighted_total
-
-    # -------------------------
-    # Main logic
-    # -------------------------
-    def get_move(self, game_info, state):
-
-        my_cards = state.my_hand
-        board = getattr(state, "board", [])
-
-        # ---------------- Auction (Adaptive & Competitive) ----------------
-        if state.street == "auction":
-
-            equity = self.monte_carlo_equity(my_cards, [], sims=120)
-
-            # Track opponent bids
-            if hasattr(state, "last_actions"):
-                for action in state.last_actions:
-                    if action and "bid" in str(action).lower():
-                        try:
-                            amt = int(str(action).split("(")[1].split(")")[0])
-                            self.opp_auction_bids.append(amt)
-                        except:
-                            pass
-
-            avg_opp_bid = (
-                sum(self.opp_auction_bids) / len(self.opp_auction_bids)
-                if self.opp_auction_bids else 100
-            )
-
-            if equity < 0.55:
-                return ActionBid(0)
-
-            bid = int(equity * 300)
-            bid = max(bid, int(avg_opp_bid + 10))
-
+                bid = min(300, current_state.my_chips)
             return ActionBid(bid)
 
-        # ---------------- Equity ----------------
-        if len(board) == 5:
-            if self.round_count > self.LEARNING_ROUNDS:
-                equity = self.bayesian_river_equity(my_cards, board)
-            else:
-                equity = self.river_equity(my_cards, board)
-        else:
-            equity = self.monte_carlo_equity(my_cards, board, sims=180)
+        # --- POST-FLOP LOGIC ---
+        treys_hand = [Card.new(c) for c in my_cards]
+        treys_board = [Card.new(c) for c in board]
+        rank_val = self.evaluator.evaluate(treys_board, treys_hand)
+        rank_class = self.evaluator.get_rank_class(rank_val) # 1 is best, 9 is worst
 
-        min_r, max_r = state.raise_bounds if hasattr(state, "raise_bounds") else (0, 0)
-        pot = state.pot
-        call_cost = min_r
+        # Map treys rank class back to rough equity (1.0 = perfect, 0.0 = terrible)
+        # This is a heuristic mapping of rank class to win percentage
+        post_flop_equity = (10 - rank_class) / 9.0
 
-        pot_odds = call_cost / (pot + call_cost) if pot + call_cost > 0 else 0
+        # Adjust equity based on auction information
+        if current_state.opp_revealed_cards:
+            opp_rank = self._get_rank(current_state.opp_revealed_cards[0])
+            # If they revealed an Ace/King and we have a weak pair or worse, reduce our perceived equity
+            if opp_rank >= 13 and rank_class >= 8:
+                post_flop_equity -= 0.2
 
-        EV_call = equity * (pot + call_cost) - (1 - equity) * call_cost
+        # Use Pot Odds to make mathematical calls
+        # Pot odds = cost to call / (current pot + cost to call)
+        pot_odds = current_state.cost_to_call / (pot + current_state.cost_to_call) if (pot + current_state.cost_to_call) > 0 else 0
 
-        # Less passive raising threshold
-        if equity > pot_odds + 0.15:
-            return self.safe_raise(state, 0.75)
+        # Strong hand (Class 1-6: Trip+ or high Two Pair): Value bet / Raise
+        if post_flop_equity >= 0.5:
+            if current_state.can_act(ActionRaise):
+                min_r, max_r = current_state.raise_bounds
+                # Raise roughly half the pot
+                target = current_state.opp_wager + int(pot * 0.5)
+                return ActionRaise(min(max(min_r, target), max_r))
+            if current_state.can_act(ActionCall): return ActionCall()
 
-        if EV_call > 0:
-            return ActionCall()
+        # Marginal hand: Call if our equity is better than the pot odds
+        elif post_flop_equity > pot_odds:
+            if current_state.can_act(ActionCall): return ActionCall()
+            if current_state.can_act(ActionCheck): return ActionCheck()
 
-        if state.can_act(ActionCheck):
-            return ActionCheck()
-
+        # Weak hand / Bad odds: Check or Fold
+        if current_state.can_act(ActionCheck): return ActionCheck()
         return ActionFold()
 
-
-if __name__ == "__main__":
+if __name__ == '__main__':
     run_bot(Player(), parse_args())
