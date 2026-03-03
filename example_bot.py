@@ -86,12 +86,16 @@ class Player(BaseBot):
         Your action.
         '''
 
+        my_cards = current_state.my_hand
+        
         if current_state.street == 'auction':
             v = random.uniform(0, 0.3)
             return ActionBid(int(v * current_state.my_chips))
 
         if current_state.opp_revealed_cards:
             # Looking at info from bid
+            opp_revealed_cards = current_state.opp_revealed_cards
+
             for card in current_state.opp_revealed_cards:
                 # If opponent has a high card, we fold
                 if ('A' in card) or ('K' in card) or ('Q' in card) or ('J' in card):

@@ -40,9 +40,9 @@ class Player(BaseBot):
         if current_state.street == 'auction':
             max_bet = current_state.my_chips
             if hand_score > 18:
-                return ActionBid(max(300, max_bet))
+                return ActionBid(min(300, max_bet))
             if hand_score >= 10:
-                return ActionBid(max(500, max_bet))
+                return ActionBid(min(500, max_bet))
             return ActionBid(0)
 
         # 2. PRE-FLOP PLAY
@@ -76,10 +76,6 @@ class Player(BaseBot):
             score = self.evaluator.evaluate(board_treys, my_treys_hand)
             hand_class = self.evaluator.get_rank_class(score)
             
-            # hand_class breakdown:
-            # 1: Straight Flush, 2: Four of a Kind, 3: Full House
-            # 4: Flush, 5: Straight, 6: Three of a Kind
-            # 7: Two Pair, 8: One Pair, 9: High Card
             pair_rank = -1
             if my_ranks[0] == my_ranks[1]:
                 pair_rank = my_ranks[0] # You have a Pocket Pair
@@ -113,7 +109,7 @@ class Player(BaseBot):
             # Raise with Two Pair (7) or better
             if hand_class <= 7:
                 if current_state.can_act(ActionRaise):
-                    target_raise = min_raise + 400
+                    target_raise = min_raise + 300
                     safe_raise = max(min_raise, min(target_raise, max_raise))
                     return ActionRaise(safe_raise)
                 return ActionCall()

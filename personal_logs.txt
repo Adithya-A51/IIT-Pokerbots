@@ -2,6 +2,6 @@ Need to keep a bluff calling percentage and call if the bot is bluffing too much
 Most bots are betting once, always losing to bith which are bluffing
 Folding preflop even without any raises
 Illegal calls and raises in some places
-Losing to very aggressive bots
-Folding even with pairs, keep atleast second highest pair as a buffer to call
+Losing to very aggressive bots, the biggest issue
+Folding even with pairs, keep atleast second highest pair as a buffer to call, even after calling preflop
 

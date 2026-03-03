@@ -38,8 +38,10 @@ class Player(BaseBot):
         
         # 1. THE AUCTION PHASE
         if current_state.street == 'auction':
+            if hand_score > 18:
+                return ActionBid(300)
             if hand_score >= 12:
-                return ActionBid(30)
+                return ActionBid(100)
             return ActionBid(0)
 
         # 2. PRE-FLOP PLAY
@@ -47,7 +49,7 @@ class Player(BaseBot):
             if hand_score >= 18: 
                 if current_state.can_act(ActionRaise):
                     min_raise, max_raise = current_state.raise_bounds
-                    return ActionRaise(min(max_raise, min_raise + 40))
+                    return ActionRaise(min(max_raise, min_raise + 100))
                 return ActionCall()
             elif hand_score >= 12:
                 if current_state.can_act(ActionCheck): return ActionCheck()
@@ -61,7 +63,7 @@ class Player(BaseBot):
         # ---------------------------------------------------------
         
         # Note: Replace 'board_cards' if your engine uses a different variable name for community cards
-        board_cards = getattr(current_state, 'board_cards', []) 
+        board_cards = getattr(current_state, 'board', []) 
         
         if board_cards:
             # Convert string cards ('Ah') to Treys integer format
@@ -79,7 +81,7 @@ class Player(BaseBot):
             
             # Determine Risk based on the minimum raise required to stay in
             # If the min_raise is unusually high, the opponent is betting big.
-            min_raise, _ = current_state.raise_bounds if hasattr(current_state, 'raise_bounds') else (0, 0)
+            min_raise, max_raise = current_state.raise_bounds if hasattr(current_state, 'raise_bounds') else (0, 0)
             high_risk_bet = min_raise > 100 
             
             # The "Double Jack" Defense: 
@@ -93,7 +95,7 @@ class Player(BaseBot):
             if hand_class <= 7:
                 if current_state.can_act(ActionRaise):
                     # We have a strong hand, raise them back!
-                    target_raise = min_raise + 50
+                    target_raise = min(max_raise, min_raise + 50)
                     return ActionRaise(target_raise)
                 return ActionCall()
                 
@@ -106,3 +108,6 @@ class Player(BaseBot):
         if current_state.can_act(ActionCheck):
             return ActionCheck()
         return ActionFold()
+    
+if __name__ == '__main__':
+    run_bot(Player(), parse_args())
