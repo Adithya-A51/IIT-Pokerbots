@@ -1,0 +1,162 @@
+=== POKERBOT TOURNAMENT SUMMARY ===
+
+File: c1f5c8a2-6db9-4613-b196-3412beceae8c.glog
+  Team: Epstein_Island | Final Bankroll: 19873
+    Drastic Swings (Threshold: +/-500):
+      - Round #53: +4994
+      - Round #58: -548
+      - Round #223: -966
+      - Round #577: +5000
+      - Round #596: +5000
+      - Round #630: -4999
+      - Round #731: +5000
+      - Round #854: +5000
+      - Round #877: -548
+      - Round #929: -880
+      - Round #933: +5000
+      - Round #957: -981
+  Team: LoafMax_1 | Final Bankroll: -19873
+    Drastic Swings (Threshold: +/-500):
+      - Round #53: -4994
+      - Round #58: +548
+      - Round #223: +966
+      - Round #577: -5000
+      - Round #596: -5000
+      - Round #630: +4999
+      - Round #731: -5000
+      - Round #854: -5000
+      - Round #877: +548
+      - Round #929: +880
+      - Round #933: -5000
+      - Round #957: +981
+------------------------------------------------------------
+File: 07faa06e-477f-4141-98f5-94dd07b4e865.glog
+  Team: GnG | Final Bankroll: 10619
+    Drastic Swings (Threshold: +/-500):
+      - Round #73: +5000
+      - Round #86: +1202
+      - Round #120: -1192
+      - Round #297: +4994
+      - Round #334: -5000
+      - Round #377: -5000
+      - Round #832: +5000
+  Team: LoafMax_1 | Final Bankroll: -10619
+    Drastic Swings (Threshold: +/-500):
+      - Round #73: -5000
+      - Round #86: -1202
+      - Round #120: +1192
+      - Round #297: -4994
+      - Round #334: +5000
+      - Round #377: +5000
+      - Round #832: -5000
+------------------------------------------------------------
+File: 2c8db0da-9c64-43ff-9c5f-71451cbccc4b.glog
+  Team: LoafMax_1 | Final Bankroll: -17098
+    Drastic Swings (Threshold: +/-500):
+      - Round #60: -5000
+      - Round #76: -4994
+      - Round #104: -5000
+      - Round #268: -4994
+      - Round #606: +5000
+  Team: 2_Patti | Final Bankroll: 17098
+    Drastic Swings (Threshold: +/-500):
+      - Round #60: +5000
+      - Round #76: +4994
+      - Round #104: +5000
+      - Round #268: +4994
+      - Round #606: -5000
+------------------------------------------------------------
+File: cc676332-7ae0-4e0b-bda8-2d6e3889130f.glog
+  Team: LoafMax_1 | Final Bankroll: 17832
+    Drastic Swings (Threshold: +/-500):
+      - Round #5: -4994
+      - Round #256: +5000
+      - Round #286: -589
+      - Round #309: +769
+      - Round #374: -1277
+      - Round #385: +5000
+      - Round #438: -589
+      - Round #642: +5000
+      - Round #805: +5000
+      - Round #832: +5000
+      - Round #986: +5000
+  Team: Law_of_Large_Losses | Final Bankroll: -17832
+    Drastic Swings (Threshold: +/-500):
+      - Round #5: +4994
+      - Round #256: -5000
+      - Round #286: +589
+      - Round #309: -769
+      - Round #374: +1277
+      - Round #385: -5000
+      - Round #438: +589
+      - Round #642: -5000
+      - Round #805: -5000
+      - Round #832: -5000
+      - Round #986: -5000
+------------------------------------------------------------
+File: dbd5ea13-60b1-4605-af6b-aa75546325ef.glog
+  Team: Teri_Maa_Straight | Final Bankroll: 13490
+    Drastic Swings (Threshold: +/-500):
+      - Round #4: -706
+      - Round #167: +5000
+      - Round #680: -570
+      - Round #711: -572
+      - Round #734: +4998
+      - Round #925: +4998
+  Team: LoafMax_1 | Final Bankroll: -13490
+    Drastic Swings (Threshold: +/-500):
+      - Round #4: +706
+      - Round #167: -5000
+      - Round #680: +570
+      - Round #711: +572
+      - Round #734: -4998
+      - Round #925: -4998
+------------------------------------------------------------
+File: 813db812-d423-4d2a-b46f-c0468adc80d3.glog
+  Team: LoafMax_1 | Final Bankroll: -29192
+    Drastic Swings (Threshold: +/-500):
+      - Round #16: -2196
+      - Round #61: +5000
+      - Round #67: -4994
+      - Round #183: +563
+      - Round #190: -5000
+      - Round #193: -4994
+      - Round #410: -4994
+      - Round #798: -4994
+      - Round #871: -5000
+      - Round #929: +4975
+      - Round #945: -5000
+      - Round #976: -4994
+  Team: E293 | Final Bankroll: 29192
+    Drastic Swings (Threshold: +/-500):
+      - Round #16: +2196
+      - Round #61: -5000
+      - Round #67: +4994
+      - Round #183: -563
+      - Round #190: +5000
+      - Round #193: +4994
+      - Round #410: +4994
+      - Round #798: +4994
+      - Round #871: +5000
+      - Round #929: -4975
+      - Round #945: +5000
+      - Round #976: +4994
+------------------------------------------------------------
+File: e6398cae-0a4b-428f-9387-a631b750a3a6.glog
+  Team: no_team | Final Bankroll: -10336
+    Drastic Swings (Threshold: +/-500):
+      - Round #25: -5000
+      - Round #315: -5000
+      - Round #452: +5000
+      - Round #468: +4994
+      - Round #812: -5000
+      - Round #911: -5000
+  Team: LoafMax_1 | Final Bankroll: 10336
+    Drastic Swings (Threshold: +/-500):
+      - Round #25: +5000
+      - Round #315: +5000
+      - Round #452: -5000
+      - Round #468: -4994
+      - Round #812: +5000
+      - Round #911: +5000
+------------------------------------------------------------

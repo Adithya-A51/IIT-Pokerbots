@@ -22,7 +22,7 @@ class Player(BaseBot):
 
     def on_hand_start(self, game_info: GameInfo, current_state: PokerState) -> None:
         # 10% chance to run a calculated bluff
-        self.is_bluffing_hand = random.random() < 0.05
+        self.is_bluffing_hand = random.random() < 0.10
         
         self.last_street = None
         self.street_opportunity_logged = False
