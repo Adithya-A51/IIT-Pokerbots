@@ -1,7 +1,9 @@
-Need to keep a bluff calling percentage and call if the bot is bluffing too much.
-Most bots are betting once, always losing to bith which are bluffing
-Folding preflop even without any raises
-Illegal calls and raises in some places
-Losing to very aggressive bots, the biggest issue
-Folding even with pairs, keep atleast second highest pair as a buffer to call, even after calling preflop
-
+All major money lost in the river, need to reanalyze the board in the river
+Lost against a 7-straight when having a 2-straight
+Lost against a Queen Flush with a Jack Flush
+Lost against a mutual flush with a high card as Queen vs 8
+Lost against a Jack staright with a 6-straight
+Lost to a Flush with King straight
+Lost to mutual flush with high card 6 vs 3
+Losing to full house Q5 vs Q3
+Losing to straight with jack triple, straight draw after river
