@@ -60,59 +60,35 @@ class Player(BaseBot):
         else: return 5                             
 
     def _is_river_vulnerable(self, my_cards_str: list[str], board_str: list[str], rank_class: int) -> bool:
-        '''
-        O(1) Heuristic check for river vulnerabilities to prevent timeouts.
-        Replaces the slow O(N^2) loop while still detecting mutual flushes and straights.
-        '''
         board_suits = [c[1] for c in board_str]
         board_ranks = [self._get_rank(c) for c in board_str]
         my_ranks = [self._get_rank(c) for c in my_cards_str]
         
-        # 1. Count board suits and ranks
         suit_counts = {s: board_suits.count(s) for s in set(board_suits)}
         max_suit_count = max(suit_counts.values()) if suit_counts else 0
         board_is_paired = any(board_ranks.count(r) >= 2 for r in set(board_ranks))
         
-        # 2. Flush Vulnerability
         if rank_class == 4: 
-            if board_is_paired:
-                return True # Vulnerable to a Full House
-                
-            # Find the flush suit
+            if board_is_paired: return True 
             flush_suit = None
             for s, count in suit_counts.items():
                 if count >= 3: flush_suit = s
-                
             if flush_suit:
                 my_flush_ranks = [self._get_rank(c) for c in my_cards_str if c[1] == flush_suit]
-                if my_flush_ranks:
-                    my_highest = max(my_flush_ranks)
-                    # If we don't hold the Ace (14) or King (13) of the flush suit, we are vulnerable
-                    if my_highest < 13: 
-                        return True
+                if my_flush_ranks and max(my_flush_ranks) < 13: 
+                    return True
 
-        # 3. Straight Vulnerability
         elif rank_class == 5: 
-            if board_is_paired:
-                return True # Vulnerable to a Full House
-            if max_suit_count >= 3:
-                return True # Vulnerable to a Flush
-                
-            # Are we playing the bottom end of a straight?
-            # If our highest card is notably lower than the board's high cards, it's the dummy end.
-            if max(my_ranks) < max(board_ranks) - 1:
-                return True
+            if board_is_paired: return True 
+            if max_suit_count >= 3: return True 
+            if max(my_ranks) < max(board_ranks) - 1: return True
 
-        # 4. Trips / Two Pair Vulnerability
         elif rank_class in [6, 7]: 
-            if max_suit_count >= 3:
-                return True # Heavy Flush threat
-                
-            # Rough straight threat check: 3 closely connected board cards
+            if max_suit_count >= 3: return True 
             unique_board_ranks = sorted(list(set(board_ranks)))
             for i in range(len(unique_board_ranks) - 2):
                 if unique_board_ranks[i+2] - unique_board_ranks[i] <= 4:
-                    return True # Straight threat is present
+                    return True 
 
         return False
 
@@ -124,7 +100,6 @@ class Player(BaseBot):
         
         is_maniac = (self.maniac_index > 0.5) and (game_info.round_num > 10)
         
-        # --- ACCURATE AGGRESSION TRACKING ---
         if street not in ['pre-flop', 'auction']:
             if street != self.last_street:
                 self.last_street = street
@@ -158,6 +133,8 @@ class Player(BaseBot):
                 if current_state.cost_to_call <= 40:
                     if current_state.can_act(ActionCall): return ActionCall()
                     if current_state.can_act(ActionCheck): return ActionCheck()
+                    
+            # TWEAK 1: DEFEND THE SMALL BLIND (Stop 10-chip free bleeds)
             elif tier == 5:
                 if current_state.cost_to_call <= 10:
                     if current_state.can_act(ActionCall): return ActionCall()
@@ -166,7 +143,6 @@ class Player(BaseBot):
             if current_state.can_act(ActionCheck): return ActionCheck()
             return ActionFold()
 
-        # --- Convert cards for Treys ---
         treys_hand = [Card.new(c) for c in my_cards_str]
         treys_board = [Card.new(c) for c in board_str]
         hand_rank = self.evaluator.evaluate(treys_board, treys_hand)
@@ -177,17 +153,11 @@ class Player(BaseBot):
         # ==========================================
         if street == 'auction':
             tier = self._evaluate_preflop(my_cards_str)
-            
-            if rank_class <= 4:
-                bid_amt = min(2, current_state.my_chips)
-            elif rank_class == 9:
-                bid_amt = 0 
+            if rank_class <= 4: bid_amt = min(150, current_state.my_chips)
+            elif rank_class == 9: bid_amt = 0 
             else:
-                if is_maniac and tier <= 3:
-                    bid_amt = min(150, current_state.my_chips)
-                else:
-                    bid_amt = min(int(pot * 0.15), current_state.my_chips)
-                
+                if is_maniac and tier <= 3: bid_amt = min(500, current_state.my_chips)
+                else: bid_amt = min(250, current_state.my_chips)
             return ActionBid(bid_amt)
 
         # ==========================================
@@ -209,18 +179,13 @@ class Player(BaseBot):
                 
         if is_playing_board:
             rank_class = 9  
-        # --- RIVER HEURISTIC EQUITY CHECK ---
+
         vulnerable_river = False
         if street == 'river' and rank_class <= 6:
-            # Instantly checks board texture instead of looping 990 times
             vulnerable_river = self._is_river_vulnerable(my_cards_str, board_str, rank_class)
-            
-            # If we know their card from the auction, do a fast specific check
             if current_state.opp_revealed_cards and not vulnerable_river:
                 opp_rank = self._get_rank(current_state.opp_revealed_cards[0])
                 opp_suit = current_state.opp_revealed_cards[0][1]
-                
-                # If they revealed a high flush/straight card that connects to the board, flag it
                 board_suits = [c[1] for c in board_str]
                 if board_suits.count(opp_suit) >= 3 and opp_rank >= 12:
                     vulnerable_river = True
@@ -235,13 +200,10 @@ class Player(BaseBot):
         # POST-FLOP BETTING STRATEGY
         # ==========================================
         if rank_class <= 6:
-            # If we are vulnerable on the river and we are the Big Blind (acting first), 
-            # we check to gather information from the opponent instead of blinding raising.
             if street == 'river' and vulnerable_river:
                 if current_state.is_bb and current_state.cost_to_call == 0:
                     if current_state.can_act(ActionCheck): return ActionCheck()
                 
-                # If they bet into us, we shift to pot-control / calling mode instead of raising
                 limit = pot * 0.8 if not is_maniac else pot * 2.0
                 if current_state.cost_to_call <= limit:
                     if current_state.can_act(ActionCall): return ActionCall()
@@ -251,15 +213,22 @@ class Player(BaseBot):
                 return ActionFold()
 
             else:
-                # If we are NOT vulnerable, or it's not the river yet, raise for maximum value!
+                # --- ADDITION: THE BIG BLIND TRAP (CHECK-RAISE) ---
+                if current_state.is_bb and current_state.cost_to_call == 0 and street == 'flop':
+                    if current_state.can_act(ActionCheck): return ActionCheck()
+                
+                # --- THE SPRING ---
                 if current_state.can_act(ActionRaise):
                     min_r, max_r = current_state.raise_bounds
-                    raise_amt = min_r + int(pot * 0.6)
+                    # Massive 1.2x raise if they took the bait, standard 0.6x if acting normally
+                    multiplier = 1.2 if current_state.cost_to_call > 0 else 0.6
+                    raise_amt = min_r + int(pot * multiplier)
                     return ActionRaise(min(raise_amt, max_r))
                 if current_state.can_act(ActionCall): return ActionCall()
                 if current_state.can_act(ActionCheck): return ActionCheck()
             
         elif rank_class == 7 and not playing_cautious: 
+            # TWEAK 2: STOP FOLDING TWO PAIR TO STANDARD C-BETS (0.4 -> 0.8)
             limit = pot * 0.8 if not is_maniac else pot * 2.0 
             if current_state.cost_to_call <= limit:
                 if current_state.can_act(ActionCall): return ActionCall()
@@ -269,6 +238,7 @@ class Player(BaseBot):
             return ActionFold()
             
         elif rank_class == 8 and not playing_cautious: 
+            # TWEAK 3: STOP HERO CALLING MANIACS WITH WEAK PAIRS (1.5 -> 0.8)
             if is_maniac and current_state.cost_to_call <= pot * 0.8:
                 if current_state.can_act(ActionCall): return ActionCall()
                 
